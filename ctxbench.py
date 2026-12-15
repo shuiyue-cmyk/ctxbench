@@ -27,16 +27,23 @@ PASS_AVG, PASS_WORST = 0.90, 0.80   # “可用上限”门槛
 
 def load_config():
     cfg = json.loads(CONFIG.read_text("utf-8"))
-    for m in cfg["models"]:
+    for m in cfg["models"] + cfg.get("archived_models", []):
         if "/" not in m["model"]:
             sys.exit(f"config.json: 模型需写成 provider/model 形式：{m['model']}")
         m.setdefault("variant", None)
         m.setdefault("name", m["model"].split("/", 1)[1])
+        if m.get("revision"):
+            m["name"] += f" {m['revision']}"
     return cfg
 
 
 def norm(model):
     return model if "/" in model else f"{LEGACY_PROVIDER}/{model}"
+
+
+def result_id(m):
+    """同一供应商别名下的不同版本分开存放，发请求时仍用原始 model。"""
+    return f"{m['model']}@{m['revision']}" if m.get("revision") else m["model"]
 
 # ---------------------------------------------------------------- opencode 接入
 
@@ -276,8 +283,9 @@ def calibrate(models):
         if not base or full <= base:
             print(f"{m['model']}: 校准失败 base={base} full={full}")
             continue
-        calib[m["model"]] = round((full - base) / (len(sample) - 2), 4)
-        print(f"{m['model']}: {calib[m['model']]} token/字符  (基线 {base}，样本 {full}，{len(sample)} 字符)", flush=True)
+        rid = result_id(m)
+        calib[rid] = round((full - base) / (len(sample) - 2), 4)
+        print(f"{rid}: {calib[rid]} token/字符  (基线 {base}，样本 {full}，{len(sample)} 字符)", flush=True)
     RESULTS.mkdir(exist_ok=True)
     CALIB.write_text(json.dumps(calib, indent=2, ensure_ascii=False), "utf-8")
 
@@ -314,6 +322,8 @@ def run_cell(m, rung, trial, url, auth, ratio, timeout):
     rec = {"model": model, "variant": variant, "rung": rung, "trial": trial, "chars": chars,
            "secs": round(time.time() - t0, 1), "date": _date.today().isoformat(),
            "error": err, "answer": text, "key": key, "score": score(text, key) if err is None else None}
+    if m.get("revision"):
+        rec["revision"] = m["revision"]
     with LOCK:
         with RAW.open("a", encoding="utf-8") as f:
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
@@ -326,22 +336,24 @@ def run_cell(m, rung, trial, url, auth, ratio, timeout):
 
 def run(models, rungs, trials, timeout, concurrency, skip=()):
     calib = load_calib()
-    missing = [m["model"] for m in models if m["model"] not in calib]
+    missing = [m["model"] for m in models if result_id(m) not in calib]
     if missing:
         sys.exit(f"缺少校准数据，先运行: python ctxbench.py calibrate --models {' '.join(missing)}")
     url, auth = server()
     RESULTS.mkdir(exist_ok=True)
-    done = {(j["model"], j["rung"], j["trial"]) for j in load_records() if j.get("error") is None} | set(skip)
+    done = {(result_id(j), j["rung"], j["trial"]) for j in load_records() if j.get("error") is None}
+    skip = set(skip)
     # 所有 (模型, 档位, 次数) 放进同一个池子；按档位从大到小、模型交错排队，长请求先发出去
     cells = [(m, rung, trial) for rung in rungs for trial in range(trials) for m in models
-             if (m["model"], rung, trial) not in done and not (m.get("max_context") and rung > m["max_context"])]
+             if (result_id(m), rung, trial) not in done and (m["model"], rung, trial) not in skip
+             and not (m.get("max_context") and rung > m["max_context"])]
     if not cells:
         print("没有待跑的格子。")
         return
     workers = len(cells) if concurrency <= 0 else min(concurrency, len(cells))
     print(f"待跑 {len(cells)} 格，并发 {workers}", flush=True)
     with ThreadPoolExecutor(workers) as ex:
-        for f in [ex.submit(run_cell, m, rung, trial, url, auth, calib[m["model"]], timeout) for m, rung, trial in cells]:
+        for f in [ex.submit(run_cell, m, rung, trial, url, auth, calib[result_id(m)], timeout) for m, rung, trial in cells]:
             f.result()
 
 # ---------------------------------------------------------------- 汇总
@@ -350,14 +362,15 @@ def summarize(cfg):
     """按 (模型, 档位) 汇总。同一格子有重跑时，成功结果优先，其次取最后一次。"""
     latest = {}
     for j in load_records():
-        k = (j["model"], j["rung"], j["trial"])
+        k = (result_id(j), j["rung"], j["trial"])
         if k not in latest or j["error"] is None or latest[k]["error"] is not None:
             latest[k] = j
     out = []
-    for m in cfg["models"]:
+    for m in cfg["models"] + cfg.get("archived_models", []):
+        rid = result_id(m)
         cells = {}
         for (mm, rung, _), j in latest.items():
-            if mm == m["model"]:
+            if mm == rid:
                 cells.setdefault(rung, []).append(j)
         rows = []
         for rung in sorted(cells):
@@ -388,7 +401,7 @@ def summarize(cfg):
                 best = rung
             return best
         fallback = time.strftime("%Y-%m-%d", time.localtime(RAW.stat().st_mtime)) if RAW.exists() else None
-        dates = [j["date"] for (mm, *_), j in latest.items() if mm == m["model"] and j.get("date")]
+        dates = [j["date"] for (mm, *_), j in latest.items() if mm == rid and j.get("date")]
         out.append({**m, "rows": rows, "perfect": largest(0.999, 0.999), "usable": largest(PASS_AVG, PASS_WORST),
                     "date": max(dates, default=fallback) if cells else None})
     return out
@@ -421,7 +434,7 @@ def chart_svg(summary):
     n = len(series)
     cols = 3 if n > 4 else 2 if n > 1 else 1
     nrows = math.ceil(n / cols)
-    W, M, GX, GY, HEAD = 900, 20, 24, 16, 84
+    W, M, GX, GY, HEAD = 1020, 20, 24, 16, 84
     pw = (W - 2 * M - GX * (cols - 1)) / cols
     TITLE, PH, XL, PL, PR = 30, 124, 20, 30, 10
     inner = pw - PL - PR
@@ -511,12 +524,12 @@ def leaderboard_md(summary, cfg):
     md = ["| # | 模型 | 思考档 | 推荐上下文<br>（全部满分） | 可用上限<br>（均分≥0.90 且单次≥0.80） | 全档平均 | 每档次数 | 测试日期 |",
           "|---:|---|---|---:|---:|---:|---:|---|"]
     fmt = lambda v: k(v) if v else "< 最小档"
-    typical = {s["model"]: max((r["n"] for r in s["rows"]), default=0) for s in summary}
+    typical = {result_id(s): max((r["n"] for r in s["rows"]), default=0) for s in summary}
     for n, s in enumerate(ranked, 1):
         scored = [r["composite"] for r in s["rows"] if "composite" in r]
         mean = f"{sum(scored) / len(scored):.3f}" if scored else "-"
         md.append(f"| {n} | {s['name']}<br><sub>`{s['model']}`</sub> | {s['variant'] or '默认'} | "
-                  f"**{fmt(s['perfect'])}** | **{fmt(s['usable'])}** | {mean} | {typical[s['model']]} | {s['date'] or '-'} |")
+                  f"**{fmt(s['perfect'])}** | **{fmt(s['usable'])}** | {mean} | {typical[result_id(s)]} | {s['date'] or '-'} |")
     md += ["", "各档综合分（每格为各次试验的平均；— 表示未测或请求失败）：", "",
            "| 模型 | " + " | ".join(k(r) for r in rungs) + " |", "|---|" + "---:|" * len(rungs)]
     md[-4] = "各档综合分（每格为各次试验的平均；— 表示未测或请求失败；<sup>×n</sup> 表示该格次数少于该模型的常规次数）："
@@ -528,7 +541,7 @@ def leaderboard_md(summary, cfg):
             if not row or "composite" not in row:
                 cells.append("—")
             else:
-                cells.append(f"{row['composite']:.2f}" + ("" if row["n"] >= typical[s["model"]] else f"<sup>×{row['n']}</sup>"))
+                cells.append(f"{row['composite']:.2f}" + ("" if row["n"] >= typical[result_id(s)] else f"<sup>×{row['n']}</sup>"))
         md.append(f"| {s['name']} | " + " | ".join(cells) + " |")
     return "\n".join(md)
 

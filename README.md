@@ -13,33 +13,43 @@ OpenCode Go / Zen 订阅、Anthropic、OpenAI、OpenRouter、自建的 OpenAI �
 
 ## 榜单
 
+OpenCode Go 的 DeepSeek V4.1 Flash 两版共用同一个模型标识。11 月的历史成绩标为 **1017**。2026 年 12 月 15 日复测时，本机 OpenCode 2.5.1 的模型目录显示 **DeepSeek V4.1 Flash 1214**，发布日期为 2026 年 12 月 14 日。两版都使用 `max` 思考档，校准结果均为每字符 0.6369 个 token。
+
 <!-- LEADERBOARD:START -->
 ![综合分 vs 上下文长度](results/chart.svg)
 
 | # | 模型 | 思考档 | 推荐上下文<br>（全部满分） | 可用上限<br>（均分≥0.90 且单次≥0.80） | 全档平均 | 每档次数 | 测试日期 |
 |---:|---|---|---:|---:|---:|---:|---|
-| 1 | Hy4 Flash<br><sub>`opencode-go/hy4-flash-free`</sub> | high | **32K** | **500K** | 0.958 | 5 | 2026-11-16 |
-| 2 | GLM-5.3-Flash<br><sub>`opencode-go/glm-5.3-flash`</sub> | max | **< 最小档** | **500K** | 0.913 | 5 | 2026-11-18 |
-| 3 | Muse Spark 1.3<br><sub>`opencode-go/muse-spark-1.3-contributor`</sub> | xhigh | **128K** | **128K** | 0.976 | 5 | 2026-11-16 |
-| 4 | DeepSeek V4.1 Flash<br><sub>`opencode-go/deepseek-v4.1-flash`</sub> | max | **64K** | **128K** | 0.920 | 5 | 2026-11-16 |
-| 5 | MiniMax M3.1 Flash<br><sub>`opencode-go/minimax-m3.1-flash`</sub> | max | **32K** | **128K** | 0.783 | 5 | 2026-11-18 |
-| 6 | Muse Spark 1.2<br><sub>`opencode-go/muse-spark-1.2-contributor`</sub> | xhigh | **< 最小档** | **128K** | 0.845 | 5 | 2026-11-16 |
-| 7 | GLM-5.3<br><sub>`opencode-go/glm-5.3`</sub> | max | **64K** | **64K** | 0.840 | 5 | 2026-11-18 |
+| 1 | DeepSeek V4.1 Flash 1214<br><sub>`opencode-go/deepseek-v4.1-flash`</sub> | max | **64K** | **900K** | 0.952 | 5 | 2026-12-15 |
+| 2 | Hy4 Flash<br><sub>`opencode-go/hy4-flash-free`</sub> | high | **32K** | **500K** | 0.958 | 5 | 2026-11-16 |
+| 3 | GLM-5.3-Flash<br><sub>`opencode-go/glm-5.3-flash`</sub> | max | **< 最小档** | **500K** | 0.913 | 5 | 2026-11-18 |
+| 4 | Muse Spark 1.3<br><sub>`opencode-go/muse-spark-1.3-contributor`</sub> | xhigh | **128K** | **128K** | 0.976 | 5 | 2026-11-16 |
+| 5 | DeepSeek V4.1 Flash 1017<br><sub>`opencode-go/deepseek-v4.1-flash`</sub> | max | **64K** | **128K** | 0.920 | 5 | 2026-11-16 |
+| 6 | MiniMax M3.1 Flash<br><sub>`opencode-go/minimax-m3.1-flash`</sub> | max | **32K** | **128K** | 0.783 | 5 | 2026-11-18 |
+| 7 | Muse Spark 1.2<br><sub>`opencode-go/muse-spark-1.2-contributor`</sub> | xhigh | **< 最小档** | **128K** | 0.845 | 5 | 2026-11-16 |
+| 8 | GLM-5.3<br><sub>`opencode-go/glm-5.3`</sub> | max | **64K** | **64K** | 0.840 | 5 | 2026-11-18 |
 
 各档综合分（每格为各次试验的平均；— 表示未测或请求失败；<sup>×n</sup> 表示该格次数少于该模型的常规次数）：
 
 | 模型 | 900K | 800K | 650K | 500K | 400K | 300K | 200K | 128K | 64K | 32K |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| DeepSeek V4.1 Flash 1214 | 0.92 | 0.92 | 0.92 | 0.92 | 1.00 | 0.96 | 0.92 | 0.96 | 1.00 | 1.00 |
 | Hy4 Flash | 0.95 | 0.87 | 0.85 | 0.98 | 1.00 | 1.00 | 0.96 | 1.00 | 0.96 | 1.00 |
 | GLM-5.3-Flash | 0.78 | 0.92 | 0.72 | 0.90 | 1.00 | 0.96 | 0.96 | 1.00 | 0.96 | 0.91 |
 | Muse Spark 1.3 | 0.96 | 0.92 | 0.99 | 0.97 | 1.00 | 1.00 | 0.91 | 1.00 | 1.00 | 1.00 |
-| DeepSeek V4.1 Flash | 0.88 | 0.88 | 0.92 | 0.88 | 0.92 | 0.88 | 0.88 | 0.96 | 1.00 | 1.00 |
+| DeepSeek V4.1 Flash 1017 | 0.88 | 0.88 | 0.92 | 0.88 | 0.92 | 0.88 | 0.88 | 0.96 | 1.00 | 1.00 |
 | MiniMax M3.1 Flash | 0.42 | 0.42 | 0.65 | 0.78 | 0.89 | 0.87 | 0.84 | 1.00 | 0.96 | 1.00 |
 | Muse Spark 1.2 | 0.52 | 0.67 | 0.80 | 0.85 | 0.91 | 0.95 | 0.88 | 0.96 | 0.96 | 0.95 |
 | GLM-5.3 | 0.59 | 0.77 | 0.67 | 0.79 | 0.91 | 0.87 | 1.00 | 0.80 | 1.00 | 1.00 |
 
 逐档明细（检索漏掉的深度、空回答、耗时等）见 [results/report.md](results/report.md)。
 <!-- LEADERBOARD:END -->
+
+### DeepSeek V4.1 Flash 两版对比
+
+两版在相同的 50 组题上，检索、更新和开头规则都拿到了满分。签到计数从 1017 的 **30/50** 提高到 1214 的 **38/50**。逐题对照，1214 有 14 次由错变对，6 次由对变错，另有 30 次得分相同。
+
+两版从 32K 到 64K 都是满分，128K 都错了 1 次计数。到 200K 时，1017 的计数答对 2 次，均分 0.88，在这里首次低于门槛。1214 答对 3 次，均分 0.92，后续各档也都达标。**900K 是本次测到的最高档**，该档仍有 2 次漏计。
 
 ## 测的是什么
 
@@ -82,6 +92,7 @@ cd ctxbench
    ```
 
    - `variant`：opencode 里的思考档（`low` / `high` / `max` / `xhigh` 等，因模型而异），不需要可省略。
+   - `revision` 用于区分同一模型标识下的不同版本，校准、断点续跑和统计都按版本区分。这个标签不会指定供应商实际提供的版本。供应商切换版本后，将旧条目移到 `archived_models`，在 `models` 中填写新版并重新校准。归档条目只参与报告。
    - `max_context`：可选，大于它的档位直接跳过（比如模型本身只有 256K）。
    - `rungs`：起点和档位随意定；没必要从 100 万开始，可以从标称上限的 90% 左右起步，给思考和输出留出空间。
 
